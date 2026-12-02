@@ -314,15 +314,13 @@ const MapManager = {
       ['NIB', p.nib || p.NIB || ''],
       ['Keterangan', p.keterangan || p.Keterangan || ''],
       ['Luas Poligon', p.luas_poligon || ''],
-      ['Keliling', p.keliling || p.panjang || '']
+      [p.keliling ? 'Keliling' : 'Panjang', p.keliling || p.panjang || '']
     ];
     const formatPopupValue = (label, value) => {
       if (!value) return '';
-      const text = String(value);
-      if (label === 'Luas' && /\d/.test(text) && !/m\u00B2/.test(text)) return text + ' m\u00B2';
-      if ((label === 'Luas Poligon') && /\d/.test(text) && !/m\u00B2/.test(text)) return text + ' m\u00B2';
-      if (label === 'Keliling' && /\d/.test(text) && !/ m/.test(text)) return text + ' m';
-      return text;
+      if (label === 'Luas' || label === 'Luas Poligon') return Utils.normalizeAreaText(value);
+      if (label === 'Keliling' || label === 'Panjang') return Utils.normalizeLengthText(value);
+      return String(value);
     };
     const icon = { point: '\u{1F4CD}', linestring: '\u{1F4CF}', polygon: '\u{1F4D0}' }[drawType] || '\u{1F4D0}';
     MapPopup.show(`
@@ -827,10 +825,13 @@ const MapManager = {
   _labelFor3D(entry, props) {
     if (entry.showLabels !== true) return '';
     const source = ['name', 'shm', 'luas', 'deskripsi', 'nib', 'keterangan', 'none'].includes(entry.labelSource) ? entry.labelSource : 'name';
+    const rawLuas = (props.luas !== undefined && props.luas !== null && String(props.luas).trim() !== '')
+      ? props.luas
+      : props.luas_poligon;
     const values = {
       name: props.name ?? props.Name ?? entry.name,
       shm: props.shm ?? props.SHM,
-      luas: props.luas,
+      luas: rawLuas ? Utils.normalizeAreaText(rawLuas) : '',
       deskripsi: props.deskripsi ?? props.description ?? props.Description,
       nib: props.nib ?? props.NIB,
       keterangan: props.keterangan ?? props.Keterangan

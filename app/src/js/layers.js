@@ -349,12 +349,15 @@ const LayerManager = {
       const source = ['name', 'shm', 'luas', 'deskripsi', 'nib', 'keterangan', 'none'].includes(entry.labelSource)
         ? entry.labelSource
         : 'name';
+      const rawLuas = (properties.luas !== undefined && properties.luas !== null && String(properties.luas).trim() !== '')
+        ? properties.luas
+        : properties.luas_poligon;
       const sourceValues = {
         name: properties.name ?? properties.Name ?? entry.name,
         shm: properties.shm ?? properties.SHM,
         // SHM popup data historically used both `luas` and `luas`.
         // Keep the style label resilient to either representation.
-        luas: properties.luas,
+        luas: rawLuas ? Utils.normalizeAreaText(rawLuas) : '',
         deskripsi: properties.deskripsi ?? properties.description ?? properties.Description,
         nib: properties.nib ?? properties.NIB,
         keterangan: properties.keterangan ?? properties.Keterangan

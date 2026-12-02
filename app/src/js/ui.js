@@ -214,10 +214,10 @@ const UI = {
     const shm       = props.shm || props.SHM || '';
     const nib       = props.nib || props.NIB || '';
     const keterangan = props.keterangan || props.Keterangan || '';
-    const keliling  = m.keliling || props.keliling || '';
-    const luasPoligon = m.luas_poligon || props.luas_poligon || '';
+    const keliling  = m.keliling || Utils.normalizeLengthText(props.keliling) || '';
+    const luasPoligon = m.luas_poligon || Utils.normalizeAreaText(props.luas_poligon) || '';
     const luasShm = props.luas || props.luas || '';
-    const panjang   = m.panjang  || props.panjang  || '';
+    const panjang   = m.panjang  || Utils.normalizeLengthText(props.panjang)  || '';
     const showKeliling = !!(keliling || panjang || geomType.toLowerCase().includes('linestring') || geomType.toLowerCase().includes('polygon'));
     const showLuas     = !!(luasPoligon || luasShm || geomType.toLowerCase().includes('polygon'));
 

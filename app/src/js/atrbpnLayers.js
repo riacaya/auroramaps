@@ -1111,7 +1111,12 @@ const AtrbpnLayers = {
             const out = {};
             if (o.namobj) out.namobj = o.namobj;
             if (o.reklas_1 && o.reklas_1 !== o.namobj) out.reklas_1 = o.reklas_1;
-            if (o.luas) out.luas = Math.round(Number(o.luas)).toLocaleString('id-ID') + ' m²';
+            if (o.luas !== undefined && o.luas !== null && String(o.luas).trim() !== '') {
+              const n = Number(o.luas);
+              out.luas = Number.isFinite(n) && n > 0
+                ? Math.round(n).toLocaleString('id-ID') + ' m²'
+                : Utils.normalizeAreaText(o.luas);
+            }
             const src = o.sumber_12 || o.sumber;
             if (src) out.sumber = src;
             return Object.keys(out).length ? out : o;
@@ -1268,11 +1273,19 @@ const AtrbpnLayers = {
   // Popup portrait dengan tab per layer ATRBPN; tiap pane memuat detail dan sumbernya.
   _zonePopupHtml(active, zoneRes, lat, lng) {
     const esc = (v) => Utils.escapeHtml(String(v));
+    const formatLuasM2 = (v, fromHa = false) => {
+      const n = Utils._parseUnitNumber ? Utils._parseUnitNumber(v) : Number(v);
+      if (Number.isFinite(n)) {
+        const m2 = fromHa ? n * 10000 : n;
+        return m2.toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' m²';
+      }
+      return Utils.normalizeAreaText(v);
+    };
     const fieldLabels = {
       namobj: 'Jenis Kawasan', keterangan: 'Keterangan', jnsrpr: 'Kategori',
       wadmpr: 'Provinsi', wadmkk: 'Kab/Kota', wadmkc: 'Kecamatan',
       nothpr: 'Dasar Perda', meta: 'Wilayah',
-      reklas_1: 'Klasifikasi', luas: 'Luas', sumber: 'Sumber Data',
+      reklas_1: 'Klasifikasi', luas: 'Luas', luasha: 'Luas', sumber: 'Sumber Data',
       perda: 'Peraturan Daerah', no_perda: 'Nomor Perda',
       nomor_perda: 'Nomor Perda', tahun_perda: 'Tahun Perda',
       dasar_hukum: 'Dasar Hukum', undang_undang: 'Undang-Undang',
@@ -1293,11 +1306,24 @@ const AtrbpnLayers = {
       if (res.error) return unavailable(`Gagal membaca: ${esc(res.error)}`);
       const f = (res.rows || [])[0];
       if (!f) return unavailable('Data tidak tersedia di titik ini');
+      const hasValidLuas = f.luas != null && Number(f.luas) > 0;
       const preferred = fields.filter(([key]) => f[key]);
       const known = new Set(preferred.map(([key]) => key.toLowerCase()));
-      const extra = Object.entries(f).filter(([key, value]) => value != null && String(value).trim() && !known.has(key.toLowerCase()));
+      const extra = Object.entries(f).filter(([key, value]) => {
+        if (value == null || !String(value).trim() || known.has(key.toLowerCase())) return false;
+        const kl = key.toLowerCase();
+        if (kl === 'luasha' && (hasValidLuas || Number(value) <= 0)) return false;
+        if (kl === 'luas' && Number(value) <= 0) return false;
+        return true;
+      });
       const rows = preferred.map(([key, label]) => `<div class="mp-detail"><div class="mp-detail-label">${esc(label)}</div><div class="mp-detail-value">${esc(f[key])}</div></div>`)
-        .concat(extra.map(([key, value]) => `<div class="mp-detail"><div class="mp-detail-label">${esc(labelField(key))}</div><div class="mp-detail-value">${esc(value)}</div></div>`))
+        .concat(extra.map(([key, value]) => {
+          const kl = key.toLowerCase();
+          const val = kl === 'luasha' ? formatLuasM2(value, true)
+            : kl === 'luas' ? formatLuasM2(value, false)
+            : value;
+          return `<div class="mp-detail"><div class="mp-detail-label">${esc(labelField(key))}</div><div class="mp-detail-value">${esc(val)}</div></div>`;
+        }))
         .join('');
       if (!rows) return unavailable('Data tidak tersedia di titik ini');
       const more = res.count > 1 ? `<div class="mp-detail"><div class="mp-detail-label">Zona lain</div><div class="mp-detail-value">+${res.count - 1}</div></div>` : '';
@@ -1346,7 +1372,7 @@ const AtrbpnLayers = {
       const p = main.properties || {};
       const rows = [
         ['NIB', p.nib],
-        ['Luas', p.luas ? p.luas + ' m²' : null],
+        ['Luas', p.luas ? formatLuasM2(p.luas) : null],
         ['Tipe Hak', p.tipehak],
         ['Desa', p.namadesa],
         ['Kecamatan', p.namakecamatan],
@@ -1387,19 +1413,20 @@ const AtrbpnLayers = {
         estimasiText: 'Rentang Nilai Tanah', nomorZone: 'Nomor Zona',
         tahunDibuat: 'Tahun Zona', namaKantor: 'Kantor Pertanahan',
         luas: 'Luas', status: 'Status', fungsikws: 'Fungsi Kawasan',
-        luasHa: 'Luas', keterangan: 'Keterangan', fungsi: 'Fungsi Kawasan'
+        luasHa: 'Luas', luasha: 'Luas', keterangan: 'Keterangan', fungsi: 'Fungsi Kawasan'
       };
       const kartu = (key, obj) => {
         if (!obj || typeof obj !== 'object' || obj.found === false) return '';
         // znt: estimasiText sudah memuat rentang — rangeNilai/min/max ganda.
         const lewati = key === 'znt' ? ['found', 'rangeNilai', 'minPerM2', 'maxPerM2'] : ['found'];
+        if (obj.luas != null && Number(obj.luas) > 0) lewati.push('luasHa', 'luasha');
         const rows = Object.entries(obj)
           .filter(([k, v]) => !lewati.includes(k) && v != null && typeof v !== 'object' &&
-            String(v).trim() !== '' && !(k === 'luas' && Number(v) <= 0))
+            String(v).trim() !== '' && !((k === 'luas' || k === 'luasHa' || k === 'luasha') && Number(v) <= 0))
           .map(([k, v]) => {
             let nilai = String(v);
-            if (k === 'luas') nilai = Number(v).toLocaleString('id-ID') + ' m²';
-            else if (k === 'luasHa') nilai = Number(v).toLocaleString('id-ID') + ' ha';
+            if (k === 'luas') nilai = formatLuasM2(v, false);
+            else if (k === 'luasHa' || k === 'luasha') nilai = formatLuasM2(v, true);
             else if (k === 'tahunDibuat') nilai = 'Thn ' + v;
             return `<div class="mp-detail"><div class="mp-detail-label">${esc(label[k] || k)}</div><div class="mp-detail-value">${esc(nilai)}</div></div>`;
           }).join('');

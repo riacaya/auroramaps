@@ -665,7 +665,8 @@ const BhumiIdentify = {
 
       const f = this.adopt(features, lat, lng);
       this._showInfo(f, features.length, lat, lng);
-      Toast.show(`NIB ${f.properties?.nib || '?'} \u2014 ${f.properties?.luas || '?'} m\u00B2`, 'success');
+      const luasText = f.properties?.luas ? Utils.normalizeAreaText(f.properties.luas) : '? m\u00B2';
+      Toast.show(`NIB ${f.properties?.nib || '?'} \u2014 ${luasText}`, 'success');
     } catch (e) {
       Toast.show('Gagal identifikasi: ' + e.message, 'error');
     }
@@ -686,7 +687,7 @@ const BhumiIdentify = {
     const p = f.properties || {};
     const rows = [
       ['NIB', p.nib],
-      ['Luas', p.luas ? p.luas + ' m\u00B2' : null],
+      ['Luas', p.luas ? Utils.normalizeAreaText(p.luas) : null],
       ['Tipe Hak', p.tipehak],
       ['Desa', p.namadesa],
       ['Kecamatan', p.namakecamatan],

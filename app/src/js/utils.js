@@ -15,17 +15,71 @@ const Utils = {
     return c;
   },
   formatArea(m2) {
-    if (m2 > 1e6) return (m2/1e6).toFixed(3) + ' km²';
-    if (m2 > 1e4) return (m2/1e4).toFixed(3) + ' ha';
-    return m2.toFixed(2) + ' m²';
+    const val = Number(m2);
+    if (!Number.isFinite(val)) return '—';
+    return val.toFixed(2) + ' m²';
   },
   formatDist(m) {
-    if (m > 1000) return (m/1000).toFixed(3) + ' km';
-    return m.toFixed(2) + ' m';
+    const val = Number(m);
+    if (!Number.isFinite(val)) return '—';
+    return val.toFixed(2) + ' m';
   },
   formatEdgeMeters(m) {
     if (!Number.isFinite(m)) return '—';
     return `${m >= 100 ? m.toFixed(1) : m.toFixed(2)} m`;
+  },
+  _parseUnitNumber(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return NaN;
+    const normalized = (s.includes('.') && s.includes(','))
+      ? s.replace(/\./g, '').replace(',', '.')
+      : s.replace(',', '.');
+    return Number(normalized);
+  },
+  normalizeAreaText(value) {
+    if (value == null) return '';
+    let text = String(value).trim();
+    if (!text) return '';
+    // Bersihkan akhiran ganda seperti "1.234 ha m²" atau "123 m2 m²"
+    text = text.replace(/\b(ha|hektar|km²|km2|m²|m2)\s+m²$/i, '$1').trim();
+    const haMatch = text.match(/^([+-]?\d+(?:[.,]\d+)?)\s*(?:ha|hektar)$/i);
+    if (haMatch) {
+      const n = Utils._parseUnitNumber(haMatch[1]);
+      if (Number.isFinite(n)) return Utils.formatArea(n * 10000);
+    }
+    const km2Match = text.match(/^([+-]?\d+(?:[.,]\d+)?)\s*(?:km²|km2)$/i);
+    if (km2Match) {
+      const n = Utils._parseUnitNumber(km2Match[1]);
+      if (Number.isFinite(n)) return Utils.formatArea(n * 1e6);
+    }
+    const m2Match = text.match(/^(.+?)\s*(?:m²|m2)$/i);
+    if (m2Match && /\d/.test(m2Match[1])) {
+      return `${m2Match[1].trim()} m²`;
+    }
+    if (/\d/.test(text) && !/(m²|m2|\bha\b|hektar|km²|km2|meter\s*persegi)/i.test(text)) {
+      return `${text} m²`;
+    }
+    return text;
+  },
+  normalizeLengthText(value) {
+    if (value == null) return '';
+    let text = String(value).trim();
+    if (!text) return '';
+    // Bersihkan akhiran ganda seperti "1.234 km m" atau "123 m m"
+    text = text.replace(/\b(km|m|meter|kilometer)\s+m$/i, '$1').trim();
+    const kmMatch = text.match(/^([+-]?\d+(?:[.,]\d+)?)\s*(?:km|kilometer)$/i);
+    if (kmMatch) {
+      const n = Utils._parseUnitNumber(kmMatch[1]);
+      if (Number.isFinite(n)) return Utils.formatDist(n * 1000);
+    }
+    const mMatch = text.match(/^(.+?)\s*(?:m|meter)$/i);
+    if (mMatch && /\d/.test(mMatch[1])) {
+      return `${mMatch[1].trim()} m`;
+    }
+    if (/\d/.test(text) && !/\b(m|km|cm|mm|meter|kilometer)\b/i.test(text)) {
+      return `${text} m`;
+    }
+    return text;
   },
   deg2rad(d) { return d * Math.PI / 180; },
   haversine(lat1, lon1, lat2, lon2) {
@@ -222,8 +276,8 @@ function featureExportRow(feature, index) {
     nib: p.nib || p.NIB || '',
     shm: p.shm || p.SHM || '',
     luas: p.luas || p.luas || '',
-    luas_poligon: m.luas_poligon || p.luas_poligon || '',
-    keliling: m.keliling || p.keliling || p.panjang || '',
+    luas_poligon: m.luas_poligon || Utils.normalizeAreaText(p.luas_poligon) || '',
+    keliling: m.keliling || Utils.normalizeLengthText(p.keliling || p.panjang) || '',
     keterangan: p.keterangan || p.Keterangan || '',
     koordinat: Utils.featureCoordinatesText(feature),
     maps: p.url || ''
