@@ -514,6 +514,11 @@ const AtrbpnLayers = {
     // ringan & tidak bergantung internet ke worker. Pane: bidangPane (z 320,
     // dibuat map.js) — di atas layer ATR/BPN lain, di bawah data import (400).
     const bhumiBase = this._resolveBhumiBase();
+    // Tanpa proxy worker (hosting/github.io) tetap buat layer pakai URL bhumi
+    // langsung - BhumiTileRelay akan ambil alih via sidecar (AuroraShell EXE /
+    // APK Android) bila tersedia. Ini mencegah layer terkunci "butuh proxy"
+    // padahal bridge sidecar aktif.
+    const bhumiTileBase = bhumiBase || BHUMI_TILE_ORIGIN;
     const bidang = (pane) => ({
       layers: BIDANG_SOURCES[0].layers, crs: L.CRS.EPSG3857, version: '1.3.0',
       tiled: true, tileSize: 512, uppercase: true,
@@ -525,14 +530,10 @@ const AtrbpnLayers = {
     const bidangEntry = {
       label: 'Bidang Tanah (persil)',
       on: false, opacity: 0.8,
-      note: bhumiBase ? '' : 'perlu proxy — lihat README (deploy worker)'
+      note: bhumiBase ? '' : 'via sidecar (EXE/APK) / proxy'
     };
-    if (bhumiBase) {
-      bidangEntry.layer = attachTileRetry(relayWmsLayer(bhumiBase + BIDANG_SOURCES[0].path, bidang('bidangPane'), bhumiBase));
-      this._attachBidangFallback(bidangEntry, bhumiBase);
-    } else {
-      bidangEntry.layer = null;
-    }
+    bidangEntry.layer = attachTileRetry(relayWmsLayer(bhumiTileBase + BIDANG_SOURCES[0].path, bidang('bidangPane'), bhumiBase || ''));
+    this._attachBidangFallback(bidangEntry, bhumiTileBase);
 
     // Arsip batas persil nasional PMTiles (shard sesuai area tampilan),
     // terpisah dari layer Bidang Tanah WMS agar dapat dicentang sendiri.
@@ -603,17 +604,17 @@ const AtrbpnLayers = {
       pane: 'atrbpnLsdPane', attribution: 'LSD (bhumi)'
     });
     let lsdEntry;
-    if (bhumiBase) {
-      const lsdLayers = BHUMI_LSD_LAYERS.map(n =>          attachTileRetry(relayWmsLayer(bhumiBase + BHUMI_LSD_PATH, lsdOpt(n), bhumiBase)));
+    {
+      // Selalu pakai WMS BHUMI (bukan TMS gisliner lama yang sudah kosong).
+      // Tanpa bhumiBase (hosting/github.io) URL langsung ke origin bhumi tetap
+      // dibuat agar BhumiTileRelay bisa mengambilnya via sidecar (EXE/APK).
+      const lsdBase = bhumiBase || BHUMI_TILE_ORIGIN;
+      const lsdLayers = BHUMI_LSD_LAYERS.map(n => attachTileRetry(relayWmsLayer(lsdBase + BHUMI_LSD_PATH, lsdOpt(n), bhumiBase || '')));
       const lsdGroup = L.layerGroup(lsdLayers);
       // Panel ATRBPN memanggil setOpacity() pada objek layer; LayerGroup
       // tidak punya metode itu → teruskan ke kedua anak.
       lsdGroup.setOpacity = v => lsdLayers.forEach(l => l.setOpacity(v));
-      lsdEntry = { label: 'LSD Nasional', on: false, opacity: 0.8, layer: lsdGroup };
-    } else {
-      lsdEntry = { label: 'LSD Nasional', on: false, opacity: 0.8,
-        layer: attachTileRetry(L.tileLayer(xyz('269_lsd_', 1024),
-          LIGHT('atrbpnLsdPane', 18, { tileSize: 1024, zoomOffset: -2, updateWhenIdle: false }))) };
+      lsdEntry = { label: 'LSD Nasional', on: false, opacity: 0.8, layer: lsdGroup, note: bhumiBase ? '' : 'via sidecar (EXE/APK) / proxy' };
     }
 
     // ── Lahan Baku Sawah (LBS) — referensi atlas.atrbpn.go.id ─────────────
